@@ -1,0 +1,195 @@
+import axios from "axios";
+import React from "react";
+import { useEffect } from "react";
+import { useState } from "react";
+import toast, { Toaster } from "react-hot-toast";
+import { MdEditNote } from "react-icons/md";
+import { MdDeleteSweep } from "react-icons/md";
+import { IoIosClose } from "react-icons/io";
+import { MdOutlineDone } from "react-icons/md";
+
+function App() {
+  const [newTodo, setNewTodo] = useState("");
+  const [todos, setTodos] = useState([]);
+  const [editTodo, setEditTodo] = useState(null);
+  const [editedText, setEditedText] = useState("");
+
+  const addTodo = async (e) => {
+    e.preventDefault();
+    if (!newTodo.trim()) return;
+    try {
+      const response = await axios.post("/api/todos", { text: newTodo });
+      setTodos([...todos, response.data]);
+      setNewTodo("");
+      toast.success("Task added");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to add task");
+    }
+  };
+
+  const fetchTodos = async () => {
+    try {
+      const response = await axios.get("/api/todos");
+      setTodos(response.data);
+    } catch (error) {
+      toast.error("unable to fetch todos");
+    }
+  };
+
+  useEffect(() => {
+    fetchTodos();
+  }, []);
+
+  const startEditing = (todo) => {
+    setEditTodo(todo._id);
+    setEditedText(todo.text);
+  };
+
+  const saveEdit = async (id) => {
+    try {
+      const response = await axios.patch(`/api/todos/${id}`, {
+        text: editedText,
+      });
+
+      setTodos(todos.map((todo) => (todo._id === id ? response.data : todo)));
+      setEditTodo(null);
+      toast.success("Todo Update Successfully");
+    } catch (error) {
+      console.error("unable to update todo", error.message);
+      toast.error("Unable to save edit task");
+    }
+  };
+
+  const deleteTodo = async (id) => {
+    try {
+      await axios.delete(`/api/todos/${id}`);
+      setTodos(todos.filter((todo) => todo._id !== id));
+      toast.success("Todo deleted successfully");
+    } catch (error) {
+      toast.error("Unable to delete Todo");
+    }
+  };
+
+  const toggleTodo = async (id) => {
+    try {
+      const todo = todos.find((t) => t._id === id);
+      const response = await axios.patch(`/api/todos/${id}`, {
+        isCompleted: !todo.isCompleted,
+      });
+      setTodos(todos.map((t) => (t._id === id ? response.data : t)));
+    } catch (error) {
+      toast.error("Unable to toggle todo");
+    }
+  };
+
+  return (
+    <div className=" min-h-screen bg-gradient-to-br from-gray-800 to-gray-200 flex items-center justify-center p-4">
+      <div className=" bg-white rounded-2xl shadow-xl w-full max-w-lg p-8">
+        <div>
+          <h1
+            className="font-bold text-gray-800
+          mb-8 text-4xl text-center"
+          >
+            Task Manager
+          </h1>
+        </div>
+        <form
+          onSubmit={addTodo}
+          className="flex items-center gap-2 shadow-sm border border-gray-200 bg-[#edf2ef] p-2 rounded-lg mb-4"
+        >
+          <input
+            onChange={(e) => setNewTodo(e.target.value)}
+            value={newTodo}
+            type="text"
+            placeholder="What needs to be done!"
+            className="outline-none border-none px-3 py-2 text-gray-700 placeholder-gray-500 rounded-xl flex-1  "
+            required
+          />
+          <button
+            type="submit"
+            className="cursor-pointer text-purple-800 border hover:bg-[#e2d2ed] border-purple-800 bg-[#e6daee] focus:ring-4 focus:outline-none focus:ring-purple-300 rounded-lg font-medium px-3 py-2 text-center text-xs"
+          >
+            Add Task
+          </button>
+        </form>
+        <div className="mt-4">
+          {todos.length === 0 ? (
+            <div></div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {todos.map((todo) => (
+                <div key={todo._id}>
+                  {editTodo === todo._id ? (
+                    <div className="flex items-center gap-x-2">
+                      <input
+                        className="flex-1 px-3 py-1.5 border border-gray-200 outline-none rounded-lg focus:ring-1 ring-purple-700 text-gray-700"
+                        type="text"
+                        value={editedText}
+                        onChange={(e) => setEditedText(e.target.value)}
+                      />
+                      <div className="flex items-center gap-x-2">
+                        <button
+                          onClick={() => saveEdit(todo._id)}
+                          className="transition-all px-2 py-1 bg-green-600 hover:bg-green-700 cursor-pointer rounded-lg font-bold text-white text-xl"
+                        >
+                          <MdOutlineDone />
+                        </button>
+                        <button
+                          onClick={() => setEditTodo(null)}
+                          className="transition-all px-2 py-1 bg-red-600 hover:bg-red-700 cursor-pointer rounded-lg font-bold text-white text-xl"
+                        >
+                          <IoIosClose />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex gap-x-4 items-center overflow-hidden">
+                          <button
+                            onClick={() => toggleTodo(todo._id)}
+                            className={`flex-shrink-0 cursor-pointer bg-gray-100 border-[1px] border-gray-500 font-bold h-6 w-6 rounded-full text-center flex items-center justify-center ${
+                              todo.isCompleted
+                                ? "border-green-600 bg-green-100 text-green-600 "
+                                : "border-gray-300 hover:border-purple-500 hover:bg-gray-200"
+                            }`}
+                          >
+                            {todo.isCompleted && <MdOutlineDone />}
+                          </button>
+                          <span
+                            className={`font-medium text-gray-600 decoration-red-500 truncate ${
+                              todo.isCompleted ? "line-through" : ""
+                            }`}
+                          >
+                            {todo.text}
+                          </span>
+                        </div>
+                        <div className="flex gap-x-2">
+                          <button
+                            className="p-2 text-[30px] text-purple-500 hover:text-purple-700 transall duration-200 cursor-pointer"
+                            onClick={() => startEditing(todo)}
+                          >
+                            <MdEditNote />
+                          </button>
+                          <button
+                            onClick={() => deleteTodo(todo._id)}
+                            className="p-2 text-[30px] text-red-500 hover:text-red-700 transall duration-200 cursor-pointer"
+                          >
+                            <MdDeleteSweep />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
